@@ -7,7 +7,9 @@
  *    （清登录态并跳 /login）与游客未登录（仅抛错）；非 2xx 抛出带 detail 的错误。
  *  - 导出 get / post / put / patch / del 五个便捷方法。
  */
-const BASE_URL = '/api'
+// 后端地址：本地开发走 Vite 代理（相对路径）；线上由 VITE_API_BASE 指定后端域名
+const API_ORIGIN = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+const BASE_URL = `${API_ORIGIN}/api`
 const TOKEN_KEY = 'lb_token'
 
 // 读取本地保存的登录 token

@@ -1,3 +1,9 @@
 django>=5.0,<5.3
 djangorestframework
 python-docx>=1.1
+
+# ---------- 生产部署依赖 ----------
+gunicorn==22.0.0
+whitenoise==6.7.0
+django-cors-headers==4.4.0
+dj-database-url==2.2.0

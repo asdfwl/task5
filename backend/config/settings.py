@@ -23,9 +23,11 @@ def load_env_file(path):
 
 load_env_file(BASE_DIR / '.env')
 
-SECRET_KEY = 'linguabridge-dev-secret-key'
-DEBUG = True
-ALLOWED_HOSTS = ['*']
+SECRET_KEY = os.environ.get('SECRET_KEY', 'linguabridge-dev-secret-key')
+# 生产环境通过 DEBUG=0 关闭调试；Render 上已设置
+DEBUG = os.environ.get('DEBUG', '1') == '1'
+# 允许所有主机，兼容 Render 分配的域名
+ALLOWED_HOSTS = [h for h in os.environ.get('ALLOWED_HOSTS', '*').split(',') if h]
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -36,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'rest_framework.authtoken',
+    'corsheaders',
     'apps.accounts',
     'apps.courses',
     'apps.vocab',
@@ -51,6 +54,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # 静态文件服务（生产环境由 WhiteNoise 提供 admin 等静态资源）
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    # 跨域：前端部署在 Vercel，与后端不同源
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -78,12 +85,20 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+import dj_database_url
+
+# 本地默认 SQLite；云平台若提供 DATABASE_URL（如 Render PostgreSQL）则自动切换
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+if DATABASE_URL:
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600)}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
+
 
 LANGUAGE_CODE = 'zh-hans'
 TIME_ZONE = 'Asia/Shanghai'
@@ -91,6 +106,20 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
+
+# ---- 跨域配置 ----
+# 演示环境允许所有来源（前端在 Vercel 域名下）；如需收紧可设 CORS_ALLOW_ALL=0
+CORS_ALLOW_ALL_ORIGINS = os.environ.get('CORS_ALLOW_ALL', '1') == '1'
+if not CORS_ALLOW_ALL_ORIGINS:
+    CORS_ALLOWED_ORIGINS = [
+        o for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if o
+    ]
+
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
