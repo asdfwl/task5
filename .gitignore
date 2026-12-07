@@ -19,7 +19,8 @@ venv/
 
 # ---------- 前端 ----------
 node_modules/
-dist/
+# 例外：前端构建产物随仓库提交，PythonAnywhere 直接从仓库部署
+!frontend/dist/
 
 # ---------- 媒体与静态产物 ----------
 media/

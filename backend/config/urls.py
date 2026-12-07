@@ -3,8 +3,11 @@
 职责：把各业务 app 的 URL 统一挂载到 /api/ 前缀下，并暴露 Django admin。
 关键接口/模型：urlpatterns（admin、accounts、courses、vocab、dashboard、mq、speaking、community、report、adminpanel、teacher、exams）
 """
+from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.generic import TemplateView
+from django.views.static import serve
 
 urlpatterns = [
     # Django 自带后台管理站点
@@ -31,4 +34,8 @@ urlpatterns = [
     path('api/teacher/', include('apps.teacher.urls')),
     # 考试
     path('api/exams/', include('apps.exams.urls')),
+    # Vite 构建产物中的静态资源（js/css/图片）
+    re_path(r'^assets/(?P<path>.*)$', serve, {'document_root': settings.FRONTEND_DIST / 'assets'}),
+    # 其余所有路径交给前端路由（Vue Router history 模式）
+    re_path(r'^.*$', TemplateView.as_view(template_name='index.html')),
 ]

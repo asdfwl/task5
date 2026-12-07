@@ -68,10 +68,13 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 
+# 前端构建产物目录：Django 直接托管 SPA（单域名访问整站）
+FRONTEND_DIST = BASE_DIR.parent / 'frontend' / 'dist'
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [FRONTEND_DIST],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
