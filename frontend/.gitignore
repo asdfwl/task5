@@ -1,2 +1,2 @@
 node_modules
-dist
+# dist 目录需随仓库提交（PythonAnywhere 直接部署），因此不忽略
