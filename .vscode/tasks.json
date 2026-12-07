@@ -1,0 +1,69 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "backend",
+      "detail": "Django 开发服务器 (http://127.0.0.1:8000)",
+      "type": "shell",
+      "command": "cmd /c start-backend.bat",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [{ "regexp": "^(.*)$", "message": 1 }],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": "(Starting development server at|Watching for file changes|Error|Traceback)"
+        }
+      },
+      "presentation": { "group": "dev", "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "frontend",
+      "detail": "Vite 开发服务器 (http://localhost:5173)",
+      "type": "shell",
+      "command": "cmd /c start-frontend.bat",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [{ "regexp": "^(.*)$", "message": 1 }],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": "(Local:|ready in|VITE|Error|error)"
+        }
+      },
+      "presentation": { "group": "dev", "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "mqworker",
+      "detail": "消息队列 worker（异步任务才需要）",
+      "type": "shell",
+      "command": "cmd /c start-mqworker.bat",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": [{ "regexp": "^(.*)$", "message": 1 }],
+        "background": { "activeOnStart": true, "beginsPattern": ".*", "endsPattern": ".*" }
+      },
+      "presentation": { "group": "dev", "panel": "dedicated", "reveal": "always" }
+    },
+    {
+      "label": "migrate",
+      "detail": "应用数据库迁移",
+      "type": "shell",
+      "command": "python manage.py migrate",
+      "options": { "cwd": "${workspaceFolder}\\backend" },
+      "problemMatcher": [],
+      "presentation": { "panel": "shared", "reveal": "always" }
+    },
+    {
+      "label": "dev:all",
+      "detail": "一键同时启动后端 + 前端（Ctrl+Shift+B）",
+      "dependsOn": ["backend", "frontend"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    }
+  ]
+}
