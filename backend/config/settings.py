@@ -90,10 +90,25 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 import dj_database_url
 
-# 本地默认 SQLite；云平台若提供 DATABASE_URL（如 Render PostgreSQL）则自动切换
+# 本地默认 SQLite；配置 DATABASE_URL 后自动切换到 PostgreSQL（Supabase / Render 均适用）
 DATABASE_URL = os.environ.get('DATABASE_URL', '')
 if DATABASE_URL:
-    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600)}
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=int(os.environ.get('DB_CONN_MAX_AGE', '600')),
+            conn_health_checks=True,
+        )
+    }
+    # Supabase 要求 SSL 连接：URL 里没带 ?sslmode=... 时兜底补上
+    db_options = DATABASES['default'].setdefault('OPTIONS', {})
+    db_options.setdefault('sslmode', os.environ.get('DB_SSLMODE', 'require'))
+
+    # Supabase 事务模式连接池（端口 6543）不支持服务端预处理语句与长连接
+    if str(DATABASES['default'].get('PORT') or '') == '6543':
+        db_options['prepare_threshold'] = None
+        DATABASES['default']['CONN_MAX_AGE'] = 0
+        DISABLE_SERVER_SIDE_CURSORS = True
 else:
     DATABASES = {
         'default': {
