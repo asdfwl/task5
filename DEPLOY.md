@@ -136,6 +136,7 @@ cd frontend && npm install && npm run dev          # vite 代理 /api 到 8000
 | Vercel 页面接口 404 / CORS | `CORS_ALLOWED_ORIGINS` 没写 Vercel 域名，或前端没 Redeploy |
 | Supabase 全部请求 500 | 免费项目 7 天无活动被暂停，面板点 Restore |
 | 邮件发不出去 | QQ 邮箱未开 SMTP，或用了登录密码而不是授权码 |
+| `dbshell` 报 `psql` 未安装 | `manage.py dbshell` 依赖本机 psql 客户端。装 `postgresql-client`，或把 `sqlsequencereset` 输出的 SQL 直接贴到 Supabase 的 SQL Editor 执行 |
 
 ## 8. 环境变量总表
 
