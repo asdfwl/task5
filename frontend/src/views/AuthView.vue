@@ -157,7 +157,7 @@ async function sendCode() {
     alert.value = {
       type: 'ok',
       text: data.devCode
-        ? `验证码已发送，10 分钟内有效（开发模式验证码：${data.devCode}）`
+        ? `验证码已生成，10 分钟内有效，本次验证码：${data.devCode}`
         : '验证码已发送，请查收邮箱，10 分钟内有效'
     }
   } catch (e) {
@@ -185,7 +185,7 @@ async function sendResetCode() {
     alert.value = {
       type: 'ok',
       text: data.devCode
-        ? `验证码已发送，10 分钟内有效（开发模式验证码：${data.devCode}）`
+        ? `验证码已生成，10 分钟内有效，本次验证码：${data.devCode}`
         : '验证码已发送，请查收邮箱，10 分钟内有效'
     }
   } catch (e) {

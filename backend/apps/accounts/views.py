@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
@@ -68,8 +69,78 @@ def password_error(password):
     return None
 
 
+def _send_via_brevo(to_email, subject, body):
+    """通过 Brevo HTTPS API 发信（PA 免费版封 SMTP，必须走 HTTPS）。成功返回 None，失败返回错误串。"""
+    import json
+    import urllib.error
+    import urllib.request
+    html = (
+        '<html><body><pre style="font-size:14px;line-height:1.7;font-family:Arial">'
+        + body.replace('\n', '<br>')
+        + '</pre></body></html>'
+    )
+    payload = {
+        'sender': {'name': settings.BREVO_FROM_NAME, 'email': settings.BREVO_FROM_EMAIL},
+        'to': [{'email': to_email}],
+        'subject': subject,
+        'htmlContent': html,
+    }
+    data = json.dumps(payload).encode('utf-8')
+    req = urllib.request.Request(
+        'https://api.brevo.com/v3/smtp/email',
+        data=data,
+        headers={
+            'api-key': settings.BREVO_API_KEY,
+            'Content-Type': 'application/json',
+            'accept': 'application/json',
+        },
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            resp.read()
+            return None
+    except urllib.error.HTTPError as e:
+        try:
+            detail = e.read().decode('utf-8', 'ignore')
+        except Exception:
+            detail = ''
+        logger.error('Brevo 发送失败 HTTP %s -> %s: %s', e.code, to_email, detail[:200])
+        return '邮件发送失败，请稍后重试'
+    except Exception:
+        logger.exception('Brevo 发送异常 -> %s', to_email)
+        return '邮件发送失败，请稍后重试'
+
+
+def deliver_code_email(email, code, purpose):
+    """同步发送验证码邮件，返回错误信息（None 表示成功）。优先 Brevo，其次 SMTP（本地）。"""
+    action = '注册' if purpose == 'register' else '重置密码'
+    subject = f'【LinguaBridge】{action}验证码'
+    body = (
+        f'您好！\n\n'
+        f'您正在{action} LinguaBridge 账号，本次验证码为：{code}\n'
+        f'验证码 10 分钟内有效，且仅可使用一次，请勿泄露给他人。\n'
+        f'如非本人操作，请忽略本邮件。\n\n'
+        f'—— LinguaBridge 英语学习平台'
+    )
+    try:
+        if settings.USE_BREVO:
+            err = _send_via_brevo(email, subject, body)
+            if err is None:
+                logger.info('验证码邮件已发送（Brevo）-> %s (%s)', email, purpose)
+            return err
+        if settings.EMAIL_DELIVERY_READY:
+            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+            logger.info('验证码邮件已发送（SMTP）-> %s (%s)', email, purpose)
+            return None
+        return '邮件服务未配置，请联系管理员'
+    except Exception:
+        logger.exception('验证码邮件发送失败 -> %s', email)
+        return '邮件发送失败，请稍后重试'
+
+
 def issue_email_code(email, purpose):
-    """生成验证码并投递 MQ，返回 (record, error_message)。"""
+    """生成验证码并同步发送邮件，返回 (record, error_message)。"""
     last = EmailCode.objects.filter(email=email, purpose=purpose, used=False).first()
     if last and (timezone.now() - last.created_at).total_seconds() < CODE_COOLDOWN:
         remain = CODE_COOLDOWN - int((timezone.now() - last.created_at).total_seconds())
@@ -81,19 +152,25 @@ def issue_email_code(email, purpose):
         purpose=purpose,
         expires_at=timezone.now() + CODE_TTL,
     )
-    if settings.EMAIL_DELIVERY_READY:
-        enqueue('email.verification', {
-            'email': email, 'code': code, 'codeId': record.pk, 'purpose': purpose,
-        })
-    else:
-        logger.info('邮件服务未配置，验证码仅输出到控制台：%s -> %s (%s)', email, code, purpose)
-    return record, None
+    if settings.EMAIL_CODE_INLINE:
+        logger.info('验证码内联返回（EMAIL_CODE_INLINE）-> %s (%s)', email, purpose)
+        return record, None
+    if settings.USE_BREVO or settings.EMAIL_DELIVERY_READY:
+        err = deliver_code_email(email, code, purpose)
+        return record, err
+    if settings.DEBUG:
+        # 本地联调：未配置 SMTP 时把验证码回传，不报错
+        logger.info('邮件服务未配置（本地联调），验证码：%s -> %s (%s)', email, code, purpose)
+        return record, None
+    return record, '邮件服务未配置，请联系管理员'
 
 
 def code_payload(record):
     payload = {'sent': True, 'expiresIn': int(CODE_TTL.total_seconds())}
-    # 仅在未配置真实 SMTP 时把验证码回给前端便于联调
-    if settings.DEBUG and not settings.EMAIL_DELIVERY_READY:
+    # 未配置真实邮件服务或开启内联模式时，把验证码回给前端显示
+    if settings.EMAIL_CODE_INLINE or (
+        settings.DEBUG and not (settings.USE_BREVO or settings.EMAIL_DELIVERY_READY)
+    ):
         payload['devCode'] = record.code
     return payload
 

@@ -160,6 +160,17 @@ EMAIL_BACKEND = (
     else 'django.core.mail.backends.console.EmailBackend'
 )
 
+# ---- 邮件 HTTPS API（Brevo）----
+# PythonAnywhere 免费版封禁 SMTP 出站，线上必须走 HTTPS API。
+# 在 backend/.env 配置 BREVO_API_KEY，且 BREVO_FROM_EMAIL（默认复用 EMAIL_HOST_USER）需在 Brevo 验证为发件人。
+BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '')
+BREVO_FROM_EMAIL = os.environ.get('BREVO_FROM_EMAIL', '') or EMAIL_HOST_USER
+BREVO_FROM_NAME = os.environ.get('BREVO_FROM_NAME', 'LinguaBridge')
+USE_BREVO = bool(BREVO_API_KEY and BREVO_FROM_EMAIL)
+
+# 线上无可用邮件通道时，把验证码直接回传前端显示（EMAIL_CODE_INLINE=1 开启）
+EMAIL_CODE_INLINE = os.environ.get('EMAIL_CODE_INLINE', '0') == '1'
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.TokenAuthentication',
